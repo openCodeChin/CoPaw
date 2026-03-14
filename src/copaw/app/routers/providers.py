@@ -234,30 +234,60 @@ async def discover_models(
     provider_id: str = Path(...),
     body: Optional[DiscoverModelsRequest] = Body(default=None),
 ) -> DiscoverModelsResponse:
-    try:
-        ok = manager.update_provider(
-            provider_id,
-            {
-                "api_key": body.api_key if body else None,
-                "base_url": body.base_url if body else None,
-            },
+    ok = manager.update_provider(
+        provider_id,
+        {
+            "api_key": body.api_key if body else None,
+            "base_url": body.base_url if body else None,
+        },
+    )
+    if not ok:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Provider '{provider_id}' not found",
         )
-        if not ok:
-            raise HTTPException(
-                status_code=404,
-                detail=f"Provider '{provider_id}' not found",
-            )
-        try:
-            result = await manager.fetch_provider_models(
-                provider_id,
-            )
-            success = True
-        except Exception:
-            result = []
-            success = False
-        return DiscoverModelsResponse(success=success, models=result)
+
+    provider = manager.get_provider(provider_id)
+    if provider is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Provider '{provider_id}' not found",
+        )
+
+    before_ids = {m.id for m in (provider.models or [])}
+
+    try:
+        models = await manager.fetch_provider_models(provider_id)
+        after_ids = {m.id for m in models or []}
+        added_count = len(after_ids - before_ids)
+
+        if models and added_count > 0:
+            message = f"Discovered {len(models)} models, added {added_count} new"
+        elif models:
+            message = f"Discovered {len(models)} models, no new models added"
+        else:
+            message = "No models found"
+
+        return DiscoverModelsResponse(
+            success=True,
+            models=models,
+            message=message,
+            added_count=added_count,
+        )
     except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return DiscoverModelsResponse(
+            success=False,
+            models=[],
+            message=str(exc),
+            added_count=0,
+        )
+    except Exception:
+        return DiscoverModelsResponse(
+            success=False,
+            models=[],
+            message="Failed to discover models",
+            added_count=0,
+        )
 
 
 @router.post(
@@ -318,12 +348,24 @@ async def add_model_endpoint(
     body: AddModelRequest = Body(...),
 ) -> ProviderInfo:
     try:
+        model_id = (body.id or "").strip()
+        if not model_id:
+            raise HTTPException(status_code=400, detail="Empty model ID")
         provider = await manager.add_model_to_provider(
             provider_id=provider_id,
-            model_info=ModelInfo(id=body.id, name=body.name),
+            model_info=ModelInfo(
+                id=model_id,
+                name=(body.name or "").strip() or model_id,
+            ),
         )  # Validate provider exists and add model
     except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        message = str(exc)
+        lower_msg = message.lower()
+        if "not found" in lower_msg and "provider" in lower_msg:
+            raise HTTPException(status_code=404, detail=message) from exc
+        if "already exists" in lower_msg:
+            raise HTTPException(status_code=409, detail=message) from exc
+        raise HTTPException(status_code=400, detail=message) from exc
     return provider
 
 

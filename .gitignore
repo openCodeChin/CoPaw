@@ -74,11 +74,15 @@ Desktop.ini
 uv.lock
 venv/
 .venv/
+.copaw/
+.copaw.secret/
+docs/CoPaw_v2_Detailed_Design.md
 providers.json
-
+.gitignore
 # Logs
 logs/
 *.log
+README._zh.md
 
 # vibe coding
 .claude

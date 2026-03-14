@@ -442,6 +442,7 @@
     "modelNameRequired": "请输入模型名称",
     "modelNamePlaceholder": "例如 GPT-4o, Gemini 2.0 Flash",
     "modelAdded": "模型 \"{{name}}\" 已添加",
+    "modelAlreadyExists": "模型已存在",
     "modelAddFailed": "添加模型失败",
     "removeModel": "移除",
     "removeModelConfirm": "确定从 {{provider}} 中移除模型 \"{{name}}\"？",

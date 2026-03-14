@@ -442,6 +442,7 @@
     "modelNameRequired": "Please enter model name",
     "modelNamePlaceholder": "e.g. GPT-4o, Gemini 2.0 Flash",
     "modelAdded": "Model \"{{name}}\" added",
+    "modelAlreadyExists": "Model already exists",
     "modelAddFailed": "Failed to add model",
     "removeModel": "Remove",
     "removeModelConfirm": "Remove model \"{{name}}\" from {{provider}}?",

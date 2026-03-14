@@ -446,6 +446,43 @@ cp -R console/dist/. src/copaw/console/
 pip install -e .
 ```
 
+### 本仓库快速启动（Windows / PowerShell）
+
+```powershell
+cd D:\workspace\ai\CoPaw
+
+# 先构建前端控制台（Web 界面必需）
+cd console
+npm ci
+npm run build
+cd ..
+
+# 将控制台构建产物复制到包目录
+New-Item -ItemType Directory -Force -Path src\copaw\console | Out-Null
+Copy-Item -Recurse -Force console\dist\* src\copaw\console\
+
+# 建议用项目内虚拟环境安装依赖（避免写入用户目录导致权限问题）
+python -m venv .venv
+& .\.venv\Scripts\python.exe -m pip install -e .
+
+# 初始化并启动（将工作目录放在项目内，便于权限与复用）
+$env:COPAW_WORKING_DIR = Join-Path (Get-Location) ".copaw"
+$env:COPAW_SECRET_DIR  = Join-Path (Get-Location) ".copaw.secret"
+& .\.venv\Scripts\copaw.exe init --defaults --accept-security --force
+& .\.venv\Scripts\copaw.exe app
+```
+
+下次启动只需要：
+
+```powershell
+cd D:\workspace\ai\CoPaw
+$env:COPAW_WORKING_DIR = Join-Path (Get-Location) ".copaw"
+$env:COPAW_SECRET_DIR  = Join-Path (Get-Location) ".copaw.secret"
+& .\.venv\Scripts\copaw.exe app
+```
+
+- 如果提示找不到 `.\.venv\Scripts\copaw.exe`，说明你还没创建项目内虚拟环境或还没安装依赖；先执行上面的 `python -m venv .venv` 和 `& .\.venv\Scripts\python.exe -m pip install -e .`，再运行启动命令。
+
 - **开发**（测试、格式化）：`pip install -e ".[dev,full]"`
 - **然后**：运行 `copaw init --defaults`，再运行 `copaw app`。
 

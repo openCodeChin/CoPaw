@@ -397,3 +397,40 @@ def test_provider_from_data_fallback_to_openai(isolated_secret_dir) -> None:
     )
 
     assert isinstance(provider, OpenAIProvider)
+
+
+async def test_add_model_to_provider_duplicate_raises(
+    isolated_secret_dir,
+) -> None:
+    manager = ProviderManager()
+
+    with pytest.raises(ValueError, match="already exists"):
+        await manager.add_model_to_provider(
+            "openai",
+            ModelInfo(id="gpt-5", name="GPT-5"),
+        )
+
+
+async def test_fetch_provider_models_filters_existing_extra_models(
+    isolated_secret_dir,
+    monkeypatch,
+) -> None:
+    manager = ProviderManager()
+    provider = manager.get_provider("openai")
+    assert provider is not None
+
+    provider.extra_models = [ModelInfo(id="dup", name="Dup")]
+
+    async def fake_fetch_models(self, timeout: float = 5):
+        _ = self
+        _ = timeout
+        return [
+            ModelInfo(id="dup", name="Dup"),
+            ModelInfo(id="new", name="New"),
+        ]
+
+    monkeypatch.setattr(OpenAIProvider, "fetch_models", fake_fetch_models)
+
+    models = await manager.fetch_provider_models("openai")
+    assert [m.id for m in models] == ["new"]
+    assert [m.id for m in provider.models] == ["new"]

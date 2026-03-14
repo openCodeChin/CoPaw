@@ -24,6 +24,7 @@ export default function ModelSelector() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(false);
+  const [hoverProviderId, setHoverProviderId] = useState<string | null>(null);
   const savingRef = useRef(false);
 
   const fetchData = useCallback(async () => {
@@ -66,6 +67,15 @@ export default function ModelSelector() {
   const activeProviderId = activeModels?.active_llm?.provider_id;
   const activeModelId = activeModels?.active_llm?.model;
 
+  useEffect(() => {
+    if (!open) return;
+    const next =
+      activeProviderId ||
+      eligibleProviders[0]?.id ||
+      null;
+    setHoverProviderId(next);
+  }, [open, activeProviderId, eligibleProviders]);
+
   // Display label for trigger button
   const activeModelName = (() => {
     if (!activeProviderId || !activeModelId) return "Select model";
@@ -77,6 +87,11 @@ export default function ModelSelector() {
     }
     return activeModelId;
   })();
+
+  const hoveredProvider =
+    eligibleProviders.find((p) => p.id === hoverProviderId) ??
+    eligibleProviders.find((p) => p.id === activeProviderId) ??
+    eligibleProviders[0];
 
   const handleSelect = async (providerId: string, modelId: string) => {
     if (savingRef.current) return;
@@ -113,49 +128,54 @@ export default function ModelSelector() {
       ) : eligibleProviders.length === 0 ? (
         <div className={styles.emptyTip}>No configured models</div>
       ) : (
-        eligibleProviders.map((provider) => {
-          const isProviderActive = provider.id === activeProviderId;
-          return (
-            <div
-              key={provider.id}
-              className={[
-                styles.providerItem,
-                isProviderActive ? styles.providerItemActive : "",
-              ].join(" ")}
-            >
-              <span className={styles.providerName}>{provider.name}</span>
-              <RightOutlined className={styles.providerArrow} />
+        <div className={styles.columns}>
+          <div className={styles.providerList}>
+            {eligibleProviders.map((provider) => {
+              const isProviderActive = provider.id === activeProviderId;
+              const isProviderHovered = provider.id === hoveredProvider?.id;
+              return (
+                <div
+                  key={provider.id}
+                  className={[
+                    styles.providerItem,
+                    isProviderActive ? styles.providerItemActive : "",
+                    isProviderHovered ? styles.providerItemHovered : "",
+                  ].join(" ")}
+                  onMouseEnter={() => setHoverProviderId(provider.id)}
+                >
+                  <span className={styles.providerName}>{provider.name}</span>
+                  <RightOutlined className={styles.providerArrow} />
+                </div>
+              );
+            })}
+          </div>
 
-              {/* Level-2 submenu — shown on parent hover via CSS */}
-              <div className={`${styles.submenu} modelSubmenu`}>
-                {provider.models.map((model) => {
-                  const isActive =
-                    isProviderActive && model.id === activeModelId;
-                  return (
-                    <div
-                      key={model.id}
-                      className={[
-                        styles.modelItem,
-                        isActive ? styles.modelItemActive : "",
-                      ].join(" ")}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleSelect(provider.id, model.id);
-                      }}
-                    >
-                      <span className={styles.modelName}>
-                        {model.name || model.id}
-                      </span>
-                      {isActive && (
-                        <CheckOutlined className={styles.checkIcon} />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })
+          <div className={styles.modelList}>
+            {hoveredProvider?.models.map((model) => {
+              const isActive =
+                hoveredProvider.id === activeProviderId &&
+                model.id === activeModelId;
+              return (
+                <div
+                  key={model.id}
+                  className={[
+                    styles.modelItem,
+                    isActive ? styles.modelItemActive : "",
+                  ].join(" ")}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleSelect(hoveredProvider.id, model.id);
+                  }}
+                >
+                  <span className={styles.modelName}>
+                    {model.name || model.id}
+                  </span>
+                  {isActive && <CheckOutlined className={styles.checkIcon} />}
+                </div>
+              );
+            })}
+          </div>
+        </div>
       )}
     </div>
   );
@@ -167,6 +187,7 @@ export default function ModelSelector() {
       dropdownRender={() => dropdownContent}
       trigger={["click"]}
       placement="bottomLeft"
+      overlayClassName={styles.dropdownOverlay}
     >
       <div
         className={[styles.trigger, open ? styles.triggerActive : ""].join(" ")}

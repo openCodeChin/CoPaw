@@ -94,6 +94,7 @@ PROVIDER_MODELSCOPE = OpenAIProvider(
     api_key_prefix="ms",
     models=MODELSCOPE_MODELS,
     freeze_url=True,
+    support_model_discovery=True,
 )
 
 PROVIDER_DASHSCOPE = OpenAIProvider(
@@ -103,6 +104,7 @@ PROVIDER_DASHSCOPE = OpenAIProvider(
     api_key_prefix="sk",
     models=DASHSCOPE_MODELS,
     freeze_url=True,
+    support_model_discovery=True,
 )
 
 PROVIDER_ALIYUN_CODINGPLAN = OpenAIProvider(
@@ -112,6 +114,7 @@ PROVIDER_ALIYUN_CODINGPLAN = OpenAIProvider(
     api_key_prefix="sk-sp",
     models=ALIYUN_CODINGPLAN_MODELS,
     freeze_url=True,
+    support_model_discovery=True,
 )
 
 PROVIDER_LLAMACPP = DefaultProvider(
@@ -135,6 +138,7 @@ PROVIDER_OPENAI = OpenAIProvider(
     api_key_prefix="sk-",
     models=OPENAI_MODELS,
     freeze_url=True,
+    support_model_discovery=True,
 )
 
 PROVIDER_AZURE_OPENAI = OpenAIProvider(
@@ -142,6 +146,7 @@ PROVIDER_AZURE_OPENAI = OpenAIProvider(
     name="Azure OpenAI",
     api_key_prefix="",
     models=AZURE_OPENAI_MODELS,
+    support_model_discovery=True,
 )
 
 PROVIDER_ANTHROPIC = AnthropicProvider(
@@ -152,6 +157,7 @@ PROVIDER_ANTHROPIC = AnthropicProvider(
     models=ANTHROPIC_MODELS,
     chat_model="AnthropicChatModel",
     freeze_url=True,
+    support_model_discovery=True,
 )
 
 PROVIDER_OLLAMA = OllamaProvider(
@@ -284,21 +290,17 @@ class ProviderManager:
         provider = self.get_provider(provider_id)
         if not provider:
             return []
-        try:
-            models = await provider.fetch_models()
-            provider.models = models
-            self._save_provider(
-                provider,
-                is_builtin=provider_id in self.builtin_providers,
-            )
-            return models
-        except Exception as e:
-            logger.warning(
-                "Failed to fetch models for provider '%s': %s",
-                provider_id,
-                e,
-            )
-            return []
+        if provider.require_api_key and not (provider.api_key or "").strip():
+            raise ValueError("API key is required for this provider")
+
+        models = await provider.fetch_models()
+        extra_ids = {m.id for m in (provider.extra_models or [])}
+        provider.models = [m for m in (models or []) if m.id not in extra_ids]
+        self._save_provider(
+            provider,
+            is_builtin=provider_id in self.builtin_providers,
+        )
+        return list(provider.models)
 
     def _resolve_custom_provider_id(self, provider_id: str) -> str:
         """Resolve provider ID conflicts for a custom provider."""
@@ -366,7 +368,9 @@ class ProviderManager:
         provider = self.get_provider(provider_id)
         if not provider:
             raise ValueError(f"Provider '{provider_id}' not found.")
-        await provider.add_model(model_info)
+        ok, msg = await provider.add_model(model_info)
+        if not ok:
+            raise ValueError(msg)
         self._save_provider(
             provider,
             is_builtin=provider_id in self.builtin_providers,
@@ -431,16 +435,21 @@ class ProviderManager:
 
     def _provider_from_data(self, data: Dict) -> Provider:
         """Deserialize provider data to a concrete provider type."""
-        provider_id = str(data.get("id", ""))
-        chat_model = str(data.get("chat_model", ""))
+        payload = dict(data or {})
+        provider_id = str(payload.get("id", ""))
+        chat_model = str(payload.get("chat_model", ""))
+
+        payload["support_model_discovery"] = not bool(
+            payload.get("is_local", False),
+        )
 
         if provider_id == "anthropic" or chat_model == "AnthropicChatModel":
-            return AnthropicProvider.model_validate(data)
+            return AnthropicProvider.model_validate(payload)
         if provider_id == "ollama" or chat_model == "OllamaChatModel":
-            return OllamaProvider.model_validate(data)
-        if data.get("is_local", False):
-            return DefaultProvider.model_validate(data)
-        return OpenAIProvider.model_validate(data)
+            return OllamaProvider.model_validate(payload)
+        if payload.get("is_local", False):
+            return DefaultProvider.model_validate(payload)
+        return OpenAIProvider.model_validate(payload)
 
     def save_active_model(self, active_model: ModelSlotConfig):
         """Save the active provider/model configuration to disk."""

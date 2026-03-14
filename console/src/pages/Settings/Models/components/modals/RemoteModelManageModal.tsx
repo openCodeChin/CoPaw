@@ -56,6 +56,15 @@ export function RemoteModelManageModal({
       const values = await form.validateFields();
       const id = values.id.trim();
       const name = values.name?.trim() || id;
+      const existingIds = new Set(
+        [...(provider.models ?? []), ...(provider.extra_models ?? [])].map(
+          (m) => m.id,
+        ),
+      );
+      if (existingIds.has(id)) {
+        message.warning(t("models.modelAlreadyExists"));
+        return;
+      }
 
       // Step 1: Test the model connection first
       setSaving(true);

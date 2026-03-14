@@ -441,6 +441,7 @@
     "modelNameRequired": "Пожалуйста, введите название модели",
     "modelNamePlaceholder": "например: GPT-4o, Gemini 2.0 Flash",
     "modelAdded": "Модель «{{name}}» добавлена",
+    "modelAlreadyExists": "Модель уже существует",
     "modelAddFailed": "Не удалось добавить модель",
     "removeModel": "Удалить",
     "removeModelConfirm": "Удалить модель «{{name}}» из {{provider}}?",
