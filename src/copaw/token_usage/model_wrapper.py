@@ -45,13 +45,31 @@ class TokenRecordingModelWrapper(ChatModelBase):
         structured_model: Type[BaseModel] | None = None,
         **kwargs: Any,
     ) -> ChatResponse | AsyncGenerator[ChatResponse, None]:
-        result = await self._model(
-            messages=messages,
-            tools=tools,
-            tool_choice=tool_choice,
-            structured_model=structured_model,
-            **kwargs,
-        )
+        try:
+            result = await self._model(
+                messages=messages,
+                tools=tools,
+                tool_choice=tool_choice,
+                structured_model=structured_model,
+                **kwargs,
+            )
+        except Exception as exc:
+            exc_text = str(exc).lower()
+            tool_unsupported = (
+                "does not support tools" in exc_text
+                or "does not support tool" in exc_text
+                or "tool use" in exc_text
+            )
+            if tool_unsupported and (tools or tool_choice):
+                result = await self._model(
+                    messages=messages,
+                    tools=None,
+                    tool_choice=None,
+                    structured_model=structured_model,
+                    **kwargs,
+                )
+            else:
+                raise
 
         if isinstance(result, AsyncGenerator):
             return self._wrap_stream(result)

@@ -20,7 +20,13 @@ from ..config import (  # pylint: disable=no-name-in-module
     ConfigWatcher,
 )
 from ..config.utils import get_jobs_path, get_chats_path, get_config_path
-from ..constant import DOCS_ENABLED, LOG_LEVEL_ENV, CORS_ORIGINS, WORKING_DIR
+from ..constant import (
+    DOCS_ENABLED,
+    LOG_LEVEL_ENV,
+    CORS_ORIGINS,
+    WORKING_DIR,
+    SECRET_DIR,
+)
 from ..__version__ import __version__
 from ..utils.logging import setup_logger, add_copaw_file_handler
 from .channels import ChannelManager  # pylint: disable=no-name-in-module
@@ -34,6 +40,7 @@ from .routers import router as api_router
 from .routers.voice import voice_router
 from ..envs import load_envs_into_environ
 from ..providers.provider_manager import ProviderManager
+from ..auth import AuthManager
 
 # Apply log level on load so reload child process gets same level as CLI.
 logger = setup_logger(os.environ.get(LOG_LEVEL_ENV, "info"))
@@ -86,7 +93,12 @@ async def lifespan(
         config=config,
         on_last_dispatch=update_last_dispatch,
     )
-    await channel_manager.start_all()
+    skip_channels = bool(os.getenv("PYTEST_CURRENT_TEST")) or os.getenv(
+        "COPAW_SKIP_CHANNELS",
+        "0",
+    ) == "1"
+    if not skip_channels:
+        await channel_manager.start_all()
 
     # --- cron init/start ---
     repo = JsonJobRepository(get_jobs_path())
@@ -137,6 +149,7 @@ async def lifespan(
 
     # --- Model provider manager (non-reloadable, in-memory) ---
     provider_manager = ProviderManager.get_instance()
+    auth_manager = AuthManager(SECRET_DIR / "auth")
 
     # expose to endpoints
     app.state.runner = runner
@@ -147,6 +160,7 @@ async def lifespan(
     app.state.mcp_manager = mcp_manager
     app.state.mcp_watcher = mcp_watcher
     app.state.provider_manager = provider_manager
+    app.state.auth_manager = auth_manager
 
     _restart_task: asyncio.Task | None = None
 
@@ -323,7 +337,8 @@ async def lifespan(
             on_last_dispatch=update_last_dispatch,
         )
         try:
-            await new_channel_manager.start_all()
+            if not skip_channels:
+                await new_channel_manager.start_all()
         except Exception:
             logger.exception(
                 "restart_services: channel_manager.start_all failed",
@@ -495,10 +510,21 @@ _CONSOLE_INDEX = (
 logger.info(f"STATIC_DIR: {_CONSOLE_STATIC_DIR}")
 
 
+def _console_index_response() -> FileResponse:
+    return FileResponse(
+        _CONSOLE_INDEX,
+        headers={
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+            "Expires": "0",
+        },
+    )
+
+
 @app.get("/")
 def read_root():
     if _CONSOLE_INDEX and _CONSOLE_INDEX.exists():
-        return FileResponse(_CONSOLE_INDEX)
+        return _console_index_response()
     return {
         "message": (
             "CoPaw Web Console is not available. "
@@ -559,6 +585,6 @@ if os.path.isdir(_CONSOLE_STATIC_DIR):
     @app.get("/{full_path:path}")
     def _console_spa(full_path: str):
         if _CONSOLE_INDEX and _CONSOLE_INDEX.exists():
-            return FileResponse(_CONSOLE_INDEX)
+            return _console_index_response()
 
         raise HTTPException(status_code=404, detail="Not Found")

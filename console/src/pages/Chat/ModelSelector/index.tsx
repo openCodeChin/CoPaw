@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { Dropdown, message, Spin } from "antd";
 import {
   DownOutlined,
@@ -67,31 +67,32 @@ export default function ModelSelector() {
   }, [location.pathname]);
 
   // Eligible providers: configured + has models
-  const eligibleProviders: EligibleProvider[] = providers
-    .filter((p) => {
-      const hasModels =
-        (p.models?.length ?? 0) + (p.extra_models?.length ?? 0) > 0;
-      if (!hasModels) return false;
-      if (p.is_local) return true;
-      if (p.id === "ollama") return !!p.base_url;
-      if (p.is_custom) return !!p.base_url;
-      return !!p.api_key;
-    })
-    .map((p) => ({
-      id: p.id,
-      name: p.name,
-      models: [...(p.models ?? []), ...(p.extra_models ?? [])],
-    }));
+  const eligibleProviders: EligibleProvider[] = useMemo(
+    () =>
+      providers
+        .filter((p) => {
+          const hasModels =
+            (p.models?.length ?? 0) + (p.extra_models?.length ?? 0) > 0;
+          if (!hasModels) return false;
+          if (p.is_local) return true;
+          if (p.id === "ollama") return !!p.base_url;
+          if (p.is_custom) return !!p.base_url;
+          return !!p.api_key;
+        })
+        .map((p) => ({
+          id: p.id,
+          name: p.name,
+          models: [...(p.models ?? []), ...(p.extra_models ?? [])],
+        })),
+    [providers],
+  );
 
   const activeProviderId = activeModels?.active_llm?.provider_id;
   const activeModelId = activeModels?.active_llm?.model;
 
   useEffect(() => {
     if (!open) return;
-    const next =
-      activeProviderId ||
-      eligibleProviders[0]?.id ||
-      null;
+    const next = activeProviderId || eligibleProviders[0]?.id || null;
     setHoverProviderId(next);
   }, [open, activeProviderId, eligibleProviders]);
 
@@ -135,13 +136,20 @@ export default function ModelSelector() {
     setSaving(true);
     setOpen(false);
     try {
-      await providerApi.setActiveLlm({
+      const nextActive = await providerApi.setActiveLlm({
         provider_id: providerId,
         model: modelId,
       });
-      setActiveModels({
-        active_llm: { provider_id: providerId, model: modelId },
-      });
+      if (
+        nextActive?.active_llm?.provider_id &&
+        nextActive?.active_llm?.model
+      ) {
+        setActiveModels(nextActive);
+      } else {
+        setActiveModels({
+          active_llm: { provider_id: providerId, model: modelId },
+        });
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to switch model";
       message.error(msg);
@@ -174,6 +182,19 @@ export default function ModelSelector() {
                     isProviderHovered ? styles.providerItemHovered : "",
                   ].join(" ")}
                   onMouseEnter={() => setHoverProviderId(provider.id)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setHoverProviderId(provider.id);
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setHoverProviderId(provider.id);
+                    }
+                  }}
                 >
                   <span className={styles.providerName}>{provider.name}</span>
                   <RightOutlined className={styles.providerArrow} />
@@ -220,6 +241,7 @@ export default function ModelSelector() {
       trigger={["click"]}
       placement="bottomLeft"
       overlayClassName={styles.dropdownOverlay}
+      getPopupContainer={() => document.body}
     >
       <div
         className={[styles.trigger, open ? styles.triggerActive : ""].join(" ")}

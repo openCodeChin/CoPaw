@@ -25,6 +25,25 @@ def _resolve_local_path(
     parsed: urllib.parse.ParseResult,
 ) -> Optional[str]:
     """Return local file path for file:// or plain path; None for remote."""
+    if parsed.scheme in ("http", "https") and parsed.hostname in (
+        "127.0.0.1",
+        "localhost",
+    ):
+        try:
+            prefix = "/api/chat/files/"
+            if prefix in parsed.path:
+                file_id = parsed.path.split(prefix, 1)[-1].split("/", 1)[0]
+                if file_id:
+                    from ...constant import WORKING_DIR
+
+                    upload_root = WORKING_DIR / "media" / "uploads"
+                    for p in upload_root.glob(f"{file_id}_*"):
+                        if p.is_file():
+                            if p.stat().st_size == 0:
+                                raise ValueError(f"Local file is empty: {p}")
+                            return str(p.resolve())
+        except Exception:
+            return None
     if parsed.scheme == "file":
         local_path = Path(urllib.request.url2pathname(parsed.path))
         if not local_path.exists():
@@ -66,7 +85,11 @@ def _download_remote_to_path(url: str, local_file_path: Path) -> None:
         )
         logger.debug("Downloaded file via wget to: %s", local_file_path)
         return
-    except (subprocess.CalledProcessError, FileNotFoundError) as e:
+    except (
+        subprocess.CalledProcessError,
+        subprocess.TimeoutExpired,
+        FileNotFoundError,
+    ) as e:
         logger.debug("wget failed, trying curl: %s", e)
     try:
         subprocess.run(
@@ -77,10 +100,17 @@ def _download_remote_to_path(url: str, local_file_path: Path) -> None:
         )
         logger.debug("Downloaded file via curl to: %s", local_file_path)
         return
-    except (subprocess.CalledProcessError, FileNotFoundError) as curl_err:
+    except (
+        subprocess.CalledProcessError,
+        subprocess.TimeoutExpired,
+        FileNotFoundError,
+    ) as curl_err:
         logger.debug("curl failed, trying urllib: %s", curl_err)
     try:
-        urllib.request.urlretrieve(url, str(local_file_path))
+        req = urllib.request.Request(url)
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            data = resp.read()
+        local_file_path.write_bytes(data)
         logger.debug("Downloaded file via urllib to: %s", local_file_path)
     except Exception as urllib_err:
         logger.error(
@@ -239,9 +269,6 @@ async def download_file_from_url(
                     local_file_path,
                 )
         return str(local_file_path.absolute())
-    except subprocess.TimeoutExpired as e:
-        logger.error("Download timeout for URL: %s", url)
-        raise TimeoutError(f"Download timeout for URL: {url}") from e
     except Exception as e:
         logger.error("Failed to download file from URL %s: %s", url, e)
         raise

@@ -488,6 +488,41 @@ $env:COPAW_SECRET_DIR  = Join-Path (Get-Location) ".copaw.secret"
 
 ---
 
+
+## 让 8088 加载最新前端的正确做法
+### 1）先构建前端产物
+你的 Vite 配置已经把产物输出到后端目录：
+
+- vite.config.ts ： outDir: ../src/copaw/console
+执行：
+
+```
+cd D:\workspace\ai\CoPaw\console
+npm run build
+```
+### 2）确保后端读的就是这个目录
+后端会在启动时解析静态目录并打印 STATIC_DIR: ... （逻辑在 _app.py ）。
+
+最稳的方式是启动前强制指定：
+
+```
+cd D:\workspace\ai\CoPaw
+$env:COPAW_CONSOLE_STATIC_DIR="D:\wo
+rkspace\ai\CoPaw\src\copaw\console"
+.\.venv\Scripts\copaw.exe app 
+--host 0.0.0.0 --port 8088
+```
+### 3）排除浏览器缓存
+我已经在后端对 index.html 加了 no-cache/no-store ，避免入口被缓存导致继续引用旧的 assets（ _app.py ）。
+ 但你本地仍建议对 8088 做一次：
+
+- Ctrl + F5 强刷，或无痕窗口打开
+## 你现在最可能遇到的“为什么还是老的”两种情况
+1. 你 build 了，但 copaw app 读的不是 src/copaw/console
+    比如它读到了 site-packages/copaw/console （安装包自带旧前端）。这时一定要看启动日志的 STATIC_DIR: ... ，或用 COPAW_CONSOLE_STATIC_DIR 强制。
+2. 你没 build，只改了源码
+    那 5173 会更新，但 8088 不会变。
+
 ## 为什么叫 CoPaw？
 
 CoPaw 既是「你的搭档小爪子」（co-paw），也寓意 **Co Personal Agent Workstation**（协同个人智能体工作台）。我们希望它不是冰冷的工具，而是一只随时准备帮忙的温暖「小爪子」，是你数字生活中最默契的伙伴。

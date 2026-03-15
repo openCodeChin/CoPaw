@@ -186,6 +186,48 @@ class OpenAIChatModelCompat(OpenAIChatModel):
     """OpenAIChatModel with robust parsing for malformed tool-call chunks
     and transparent ``extra_content`` (Gemini thought_signature) relay."""
 
+    async def __call__(
+        self,
+        messages: list[dict],
+        tools: list[dict] | None = None,
+        tool_choice: str | None = None,
+        structured_model: Type[BaseModel] | None = None,
+        **kwargs: Any,
+    ) -> ChatResponse | AsyncGenerator[ChatResponse, None]:
+        try:
+            if getattr(self, "_disable_tools", False) and tools:
+                return await super().__call__(
+                    messages=messages,
+                    tools=None,
+                    tool_choice=None,
+                    structured_model=structured_model,
+                    **kwargs,
+                )
+            return await super().__call__(
+                messages=messages,
+                tools=tools,
+                tool_choice=tool_choice,
+                structured_model=structured_model,
+                **kwargs,
+            )
+        except Exception as exc:
+            exc_text = str(exc).lower()
+            tool_unsupported = (
+                "does not support tools" in exc_text
+                or "does not support tool" in exc_text
+                or "tool use" in exc_text
+            )
+            if tool_unsupported and (tools or tool_choice):
+                setattr(self, "_disable_tools", True)
+                return await super().__call__(
+                    messages=messages,
+                    tools=None,
+                    tool_choice=None,
+                    structured_model=structured_model,
+                    **kwargs,
+                )
+            raise
+
     async def _parse_openai_stream_response(
         self,
         start_datetime: datetime,

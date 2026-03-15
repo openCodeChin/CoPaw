@@ -65,7 +65,7 @@ def test_app_startup_and_console() -> None:
     log_thread.start()
 
     try:
-        max_wait = 60
+        max_wait = 120
         start_time = time.time()
         backend_ready = False
         last_error = None

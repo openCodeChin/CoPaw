@@ -310,12 +310,16 @@ class ProviderManager:
             return []
         try:
             models = await provider.fetch_models()
-            provider.models = models
+            manual_ids = {m.id for m in (provider.extra_models or [])}
+            filtered_models = [
+                m for m in (models or []) if m.id not in manual_ids
+            ]
+            provider.models = filtered_models
             self._save_provider(
                 provider,
                 is_builtin=provider_id in self.builtin_providers,
             )
-            return models
+            return filtered_models
         except Exception as e:
             logger.warning(
                 "Failed to fetch models for provider '%s': %s",
@@ -574,6 +578,7 @@ class ProviderManager:
             if provider:
                 builtin.base_url = provider.base_url
                 builtin.api_key = provider.api_key
+                builtin.models = provider.models
                 builtin.extra_models = provider.extra_models
                 builtin.generate_kwargs.update(provider.generate_kwargs)
         # Load custom providers

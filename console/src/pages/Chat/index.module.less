@@ -5,6 +5,163 @@
   width: 100%;
 }
 
+.chatRoot {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+
+.chatRoot :global(.copaw-chat-anywhere-input-wrapper) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.chatRoot :global(.copaw-sender) {
+  box-shadow: none;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #e2e8f0;
+  border-radius: 14px;
+}
+
+.chatRoot :global(.copaw-sender)::after {
+  border-width: 0 !important;
+}
+
+.chatRoot :global(.copaw-sender-content) {
+  padding: 12px;
+}
+
+.chatRoot :global(.copaw-sender-content-bottom) {
+  margin-top: 8px;
+  align-items: center;
+}
+
+.chatRoot :global(.copaw-sender-input) {
+  padding: 0;
+}
+
+.senderLeftActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.iconActionButton {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+}
+
+.iconActionButton:hover {
+  background: rgba(2, 6, 23, 0.04);
+}
+
+.iconActionButtonActive {
+  color: #615ced;
+  background: rgba(97, 92, 237, 0.12);
+}
+
+.senderBottomRight {
+  position: absolute;
+  right: 84px;
+  bottom: 12px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+}
+
+.chatRoot :global(.copaw-sender-actions-btn) {
+  width: auto;
+  min-width: 64px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 10px;
+}
+
+.chatRoot :global(.copaw-sender-actions-btn svg) {
+  display: none;
+}
+
+.chatRoot :global(.copaw-sender-actions-btn)::after {
+  content: "发送";
+  font-size: 14px;
+  line-height: 32px;
+}
+
+.chatRoot :global(.copaw-sender-actions-btn.copaw-sender-actions-btn-disabled) {
+  background: #ffffff;
+  border: 1px solid #d9d9d9;
+  color: #8c8c8c;
+}
+
+.chatRoot :global(.copaw-spark-icon-button.spark-button) {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  border: none;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chatRoot :global(.copaw-spark-icon-button.spark-button:hover) {
+  background: rgba(2, 6, 23, 0.04);
+  color: #595959;
+}
+
+.chatRoot
+  :global(.copaw-sender-actions-btn:not(.copaw-sender-actions-btn-disabled)) {
+  background: #615ced;
+  border: 1px solid #615ced;
+  color: #ffffff;
+}
+
+.chatRoot :global(.copaw-attachment-list) {
+  padding: 8px 8px 0;
+  gap: 8px;
+  flex-wrap: wrap;
+  max-height: none !important;
+  overflow-x: hidden !important;
+  overflow-y: hidden !important;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.chatRoot :global(.copaw-attachment-list::-webkit-scrollbar) {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.chatRoot :global(.copaw-upload-list) {
+  display: none !important;
+}
+
+.chatRoot :global(.copaw-attachment-list-card) {
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.chatRoot :global(.copaw-attachment-list-card-type-overview) {
+  height: 44px;
+  width: 168px;
+}
+
+.chatRoot :global(.copaw-attachment-list-card-type-preview) {
+  width: 44px;
+  height: 44px;
+}
+
 .chatDisabledOverlay :global([class*="chat-anywhere-input"]),
 .chatDisabledOverlay :global([class*="chat-input"]),
 .chatDisabledOverlay :global(textarea),

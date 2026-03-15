@@ -2,6 +2,7 @@
 from fastapi import APIRouter
 
 from .agent import router as agent_router
+from .auth import router as auth_router
 from .config import router as config_router
 from .local_models import router as local_models_router
 from .providers import router as providers_router
@@ -12,6 +13,7 @@ from .envs import router as envs_router
 from .ollama_models import router as ollama_models_router
 from .mcp import router as mcp_router
 from .tools import router as tools_router
+from .chat import router as chat_router
 from ..crons.api import router as cron_router
 from ..runner.api import router as runner_router
 from .console import router as console_router
@@ -21,9 +23,11 @@ from .token_usage import router as token_usage_router
 router = APIRouter()
 
 router.include_router(agent_router)
+router.include_router(auth_router)
 router.include_router(config_router)
 router.include_router(console_router)
 router.include_router(cron_router)
+router.include_router(chat_router)
 router.include_router(local_models_router)
 router.include_router(mcp_router)
 router.include_router(ollama_models_router)

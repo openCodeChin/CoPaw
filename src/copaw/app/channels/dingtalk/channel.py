@@ -60,6 +60,33 @@ if TYPE_CHECKING:
     from agentscope_runtime.engine.schemas.agent_schemas import AgentRequest
 
 logger = logging.getLogger(__name__)
+_DINGTALK_STREAM_FILTER_INSTALLED = False
+
+
+class _DingTalkStreamNoCloseFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            msg = record.getMessage()
+        except Exception:
+            return True
+        if (
+            "network exception" in msg
+            and "no close frame received or sent" in msg
+            and os.getenv("DINGTALK_SUPPRESS_STREAM_NO_CLOSE", "1") == "1"
+        ):
+            record.levelno = logging.WARNING
+            record.levelname = "WARNING"
+        return True
+
+
+def _install_dingtalk_stream_log_filter() -> None:
+    global _DINGTALK_STREAM_FILTER_INSTALLED
+    if _DINGTALK_STREAM_FILTER_INSTALLED:
+        return
+    flt = _DingTalkStreamNoCloseFilter()
+    logging.getLogger("dingtalk_stream.stream").addFilter(flt)
+    logging.getLogger("dingtalk_stream").addFilter(flt)
+    _DINGTALK_STREAM_FILTER_INSTALLED = True
 
 
 class DingTalkChannel(BaseChannel):
@@ -1587,6 +1614,7 @@ class DingTalkChannel(BaseChannel):
         if not self.enabled:
             logger.debug("disabled by env DINGTALK_CHANNEL_ENABLED=0")
             return
+        _install_dingtalk_stream_log_filter()
         self._load_session_webhook_store_from_disk()
         if not self.client_id or not self.client_secret:
             raise RuntimeError(
